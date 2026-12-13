@@ -1,4 +1,3 @@
-# lesson_25
 ДЗ. Основы сбора и хранения логов
 
 # Домашнее задание
@@ -59,7 +58,7 @@ To check for new updates run: sudo apt update
 New release '24.04.5 LTS' available.
 Run 'do-release-upgrade' to upgrade to it.
 ```
-Проверяем что дата/время на всех машинах одинаково и синхронизируется. Устанавливаем на web nginx.
+Проверяем что дата/время на всех машинах одинаково и синхронизируется. Устанавливаем на web nginx, проверяем его работоспособность.
 ```
 
 vagrant@web:~$ timedatectl
@@ -104,6 +103,10 @@ No containers need to be restarted.
 No user sessions are running outdated binaries.
 
 No VM guests are running outdated hypervisor (qemu) binaries on this host.
+```
+<img width="1041" height="380" alt="image" src="https://github.com/user-attachments/assets/e21ca6f6-88a2-47fd-9a66-1bb2c21c7957" />
+
+```
 root@web:~# systemctl status nginx
 ? nginx.service - A high performance web server and a reverse proxy server
      Loaded: loaded (/lib/systemd/system/nginx.service; enabled; vendor preset:>
@@ -129,6 +132,9 @@ tcp   LISTEN 0      511                [::]:80           [::]:*
 root@web:~# nano /etc/rsyslog.
 rsyslog.conf  rsyslog.d/
 root@web:~# nano /etc/rsyslog.conf
+```
+по ошибке включил прием логов по сети на web, откатил
+```
 root@web:~# root@web:~# systemctl restart rsyslog
 root@web:~# ss -tuln
 Netid State  Recv-Q  Send-Q      Local Address:Port   Peer Address:Port Process
@@ -155,6 +161,67 @@ tcp   LISTEN 0       128               0.0.0.0:22          0.0.0.0:*
 tcp   LISTEN 0       511                  [::]:80             [::]:*
 tcp   LISTEN 0       128                  [::]:22             [::]:*
 root@web:~#
+
+```
+подключаюсь к log, проверяю что rsyslog на месте и вношу настройку в /etc/rsyslog.conf: включение модулей imudp и imtcp, включение прослушки по порту 514,
+так же настраиваю шаблон принимаемых сообщений (они будут складываться в /var/log/rsyslog/ согласно имени хоста и программы)
+Не забываю его перезапустить службу, проверяю что порт 514 прослушивается
+
+<img width="655" height="1003" alt="image" src="https://github.com/user-attachments/assets/9590699c-7fd5-4a29-8a4a-67c5cc1b8d09" />
+
+
+```
+E:\Vagrant\logs>vagrant ssh log
+Welcome to Ubuntu 22.04.2 LTS (GNU/Linux 5.15.0-71-generic x86_64)
+
+****
+
+vagrant@log:~$ timedatectl
+               Local time: Mon 2026-12-07 12:03:45 UTC
+           Universal time: Mon 2026-12-07 12:03:45 UTC
+                 RTC time: Mon 2026-12-07 12:01:49
+                Time zone: Etc/UTC (UTC, +0000)
+System clock synchronized: yes
+              NTP service: active
+          RTC in local TZ: no
+vagrant@log:~$ date
+Mon Dec  7 12:04:21 UTC 2026
+vagrant@log:~$ sudo -i
+root@log:~# apt list rsyslog
+Listing... Done
+rsyslog/jammy-updates,jammy-security,now 8.2112.0-2ubuntu2.2 amd64 [installed,automatic]
+N: There is 1 additional version. Please use the '-a' switch to see it
+root@log:~# nano /etc/rsyslog.
+rsyslog.conf  rsyslog.d/
+root@log:~# nano /etc/rsyslog.conf
+root@log:~# root@log:~# ss -tuln
+Netid State  Recv-Q  Send-Q      Local Address:Port   Peer Address:Port Process
+udp   UNCONN 0       0           127.0.0.53%lo:53          0.0.0.0:*
+udp   UNCONN 0       0        10.0.2.15%enp0s3:68          0.0.0.0:*
+tcp   LISTEN 0       4096        127.0.0.53%lo:53          0.0.0.0:*
+tcp   LISTEN 0       128               0.0.0.0:22          0.0.0.0:*
+tcp   LISTEN 0       128                  [::]:22             [::]:*
+root@log:~# systemctl restart rsyslog
+root@log:~# ss -tuln
+Netid State  Recv-Q  Send-Q      Local Address:Port   Peer Address:Port Process
+udp   UNCONN 0       0                 0.0.0.0:514         0.0.0.0:*
+udp   UNCONN 0       0           127.0.0.53%lo:53          0.0.0.0:*
+udp   UNCONN 0       0        10.0.2.15%enp0s3:68          0.0.0.0:*
+udp   UNCONN 0       0                    [::]:514            [::]:*
+tcp   LISTEN 0       4096        127.0.0.53%lo:53          0.0.0.0:*
+tcp   LISTEN 0       128               0.0.0.0:22          0.0.0.0:*
+tcp   LISTEN 0       25                0.0.0.0:514         0.0.0.0:*
+tcp   LISTEN 0       128                  [::]:22             [::]:*
+tcp   LISTEN 0       25                   [::]:514            [::]:*
+root@log:~#
+
+```
+Теперь на web, в конфигурацию /etc/nginx/nginx.conf добавил строки для отправки логов на сервер log
+error_log syslog:server=192.168.57.15:514,tag=nginx_error;
+access_log syslog:server=192.168.57.15:514,tag=nginx_access,severity=info combined;
+
+```
+
 root@web:~#
 root@web:~# nginx -v
 nginx version: nginx/1.18.0 (Ubuntu)
@@ -163,6 +230,12 @@ Command 'nanp' not found, did you mean:
   command 'nant' from deb nant (0.92~rc1+dfsg-7)
   command 'nano' from deb nano (6.2-1ubuntu0.2)
 Try: apt install <deb name>
+```
+
+<img width="876" height="818" alt="image" src="https://github.com/user-attachments/assets/f74a0643-1b15-44eb-9bc5-89ed8e2ab8fd" />
+
+проверил конфигурацию на корректность и перезапустил веб-сервер
+```
 root@web:~# nano /etc/nginx/nginx.conf
 root@web:~# root@web:~# nginx -t
 nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
