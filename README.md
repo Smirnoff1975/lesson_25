@@ -1,0 +1,406 @@
+# lesson_25
+ДЗ. Основы сбора и хранения логов
+
+# Домашнее задание
+Настраиваем центральный сервер для сбора логов
+
+# Исполнитель
+Павел Смирнов
+
+# Цель
+научится проектировать централизованный сбор логов;
+рассмотреть особенности разных платформ для сбора логов.
+
+Описание/Пошаговая инструкция выполнения домашнего задания:
+🎯 Что нужно сделать?
+
+Поднимаем две машины — web и log.
+На web поднимаем nginx.
+Настраиваем центральный лог-сервер на любой системе по выбору:
+journald;
+rsyslog;
+elk.
+Настраиваем аудит, который будет отслеживать изменения конфигураций nginx.
+Все критичные логи с web должны собираться и локально и удаленно.
+Все логи с nginx должны уходить на удаленный сервер (локально только критичные).
+Логи аудита должны также уходить на удаленную систему.
+
+# Среда выполнения
+  VirtualBox 7.0.10, Vagrant 2.4.9, хост Windows-10, ВМ - Ubuntu 22.04,
+  ВМ1 - web - 192.168.57.10, ВМ2 - log - 192.168.57.15,  ВМ3 - log2 - 192.168.57.20
+
+# Протокол выполнения
+Разворачиваем три ВМ - web, log, log2. Согласно методички на web установим веб-сервер nginx, log - будет принимать логи nginx, log2 будет принимать все логи web.
+
+```
+E:\Vagrant\logs>vagrant ssh web
+Welcome to Ubuntu 22.04.2 LTS (GNU/Linux 5.15.0-71-generic x86_64)
+
+ * Documentation:  https://help.ubuntu.com
+ * Management:     https://landscape.canonical.com
+ * Support:        https://ubuntu.com/advantage
+
+  System information as of Mon Dec  7 12:02:46 UTC 2026
+
+  System load:             0.09375
+  Usage of /:              3.7% of 38.70GB
+  Memory usage:            14%
+  Swap usage:              0%
+  Processes:               108
+  Users logged in:         0
+  IPv4 address for enp0s3: 10.0.2.15
+  IPv6 address for enp0s3: fd17:625c:f037:2:44:a4ff:fe14:4581
+  IPv4 address for enp0s8: 192.168.57.10
+
+***
+
+The list of available updates is more than a week old.
+To check for new updates run: sudo apt update
+New release '24.04.5 LTS' available.
+Run 'do-release-upgrade' to upgrade to it.
+```
+Проверяем что дата/время на всех машинах одинаково и синхронизируется. Устанавливаем на web nginx.
+```
+
+vagrant@web:~$ timedatectl
+               Local time: Mon 2026-12-07 12:03:20 UTC
+           Universal time: Mon 2026-12-07 12:03:20 UTC
+                 RTC time: Mon 2026-12-07 12:01:10
+                Time zone: Etc/UTC (UTC, +0000)
+System clock synchronized: yes
+              NTP service: active
+          RTC in local TZ: no
+vagrant@web:~$ date
+Mon Dec  7 12:04:17 UTC 2026
+vagrant@web:~$ sudo -i
+root@web:~# apt update && apt install -y nginx
+Get:1 http://security.ubuntu.com/ubuntu jammy-security InRelease [129 kB]
+Hit:2 http://archive.ubuntu.com/ubuntu jammy InRelease
+Get:3 http://archive.ubuntu.com/ubuntu jammy-updates InRelease [128 kB]
+Get:4 http://archive.ubuntu.com/ubuntu jammy-backports InRelease [127 kB]
+Get:5 http://archive.ubuntu.com/ubuntu jammy/universe amd64 Packages [14.1 MB]
+Get:6 http://security.ubuntu.com/ubuntu jammy-security/main amd64 Packages [3813 kB]
+Get:7 http://security.ubuntu.com/ubuntu jammy-security/main Translation-en [528 kB]
+Get:8 http://security.ubuntu.com/ubuntu jammy-security/main amd64 c-n-f Metadata [14.7 kB]
+
+**********************
+
+Setting up libnginx-mod-http-image-filter (1.18.0-6ubuntu14.24) ...
+Setting up nginx-core (1.18.0-6ubuntu14.24) ...
+ * Upgrading binary nginx                                                [ OK ]
+Setting up nginx (1.18.0-6ubuntu14.24) ...
+Processing triggers for ufw (0.36.1-4build1) ...
+Processing triggers for man-db (2.10.2-1) ...
+Processing triggers for libc-bin (2.35-0ubuntu3.1) ...
+Scanning processes...
+Scanning linux images...
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+root@web:~# systemctl status nginx
+? nginx.service - A high performance web server and a reverse proxy server
+     Loaded: loaded (/lib/systemd/system/nginx.service; enabled; vendor preset:>
+     Active: active (running) since Mon 2026-12-07 12:06:26 UTC; 31s ago
+       Docs: man:nginx(8)
+    Process: 2917 ExecStartPre=/usr/sbin/nginx -t -q -g daemon on; master_proce>
+    Process: 2919 ExecStart=/usr/sbin/nginx -g daemon on; master_process on; (c>
+   Main PID: 3033 (nginx)
+      Tasks: 3 (limit: 1689)
+     Memory: 5.4M
+        CPU: 26ms
+     CGroup: /system.slice/nginx.service
+             +-3033 "nginx: master process /usr/sbin/nginx -g daemon on; master>
+             +-3035 "nginx: worker process" "" "" "" "" "" "" "" "" "" "" "" "">
+             L-3036 "nginx: worker process" "" "" "" "" "" "" "" "" "" "" "" "">
+
+Dec 07 12:06:26 web systemd[1]: Starting A high performance web server and a re>
+Dec 07 12:06:26 web systemd[1]: Started A high performance web server and a rev>
+root@web:~#
+root@web:~# ss -tuln | grep 80
+tcp   LISTEN 0      511             0.0.0.0:80        0.0.0.0:*
+tcp   LISTEN 0      511                [::]:80           [::]:*
+root@web:~# nano /etc/rsyslog.
+rsyslog.conf  rsyslog.d/
+root@web:~# nano /etc/rsyslog.conf
+root@web:~# root@web:~# systemctl restart rsyslog
+root@web:~# ss -tuln
+Netid State  Recv-Q  Send-Q      Local Address:Port   Peer Address:Port Process
+udp   UNCONN 0       0           127.0.0.53%lo:53          0.0.0.0:*
+udp   UNCONN 0       0        10.0.2.15%enp0s3:68          0.0.0.0:*
+udp   UNCONN 0       0                 0.0.0.0:514         0.0.0.0:*
+udp   UNCONN 0       0                    [::]:514            [::]:*
+tcp   LISTEN 0       511               0.0.0.0:80          0.0.0.0:*
+tcp   LISTEN 0       4096        127.0.0.53%lo:53          0.0.0.0:*
+tcp   LISTEN 0       128               0.0.0.0:22          0.0.0.0:*
+tcp   LISTEN 0       25                0.0.0.0:514         0.0.0.0:*
+tcp   LISTEN 0       511                  [::]:80             [::]:*
+tcp   LISTEN 0       128                  [::]:22             [::]:*
+tcp   LISTEN 0       25                   [::]:514            [::]:*
+root@web:~# nano /etc/rsyslog.conf
+root@web:~# systemctl restart rsyslog
+root@web:~# ss -tuln
+Netid State  Recv-Q  Send-Q      Local Address:Port   Peer Address:Port Process
+udp   UNCONN 0       0           127.0.0.53%lo:53          0.0.0.0:*
+udp   UNCONN 0       0        10.0.2.15%enp0s3:68          0.0.0.0:*
+tcp   LISTEN 0       511               0.0.0.0:80          0.0.0.0:*
+tcp   LISTEN 0       4096        127.0.0.53%lo:53          0.0.0.0:*
+tcp   LISTEN 0       128               0.0.0.0:22          0.0.0.0:*
+tcp   LISTEN 0       511                  [::]:80             [::]:*
+tcp   LISTEN 0       128                  [::]:22             [::]:*
+root@web:~#
+root@web:~#
+root@web:~# nginx -v
+nginx version: nginx/1.18.0 (Ubuntu)
+root@web:~# nanp /etc/nginx/nginx.conf
+Command 'nanp' not found, did you mean:
+  command 'nant' from deb nant (0.92~rc1+dfsg-7)
+  command 'nano' from deb nano (6.2-1ubuntu0.2)
+Try: apt install <deb name>
+root@web:~# nano /etc/nginx/nginx.conf
+root@web:~# root@web:~# nginx -t
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+root@web:~# nano /etc/nginx/nginx.conf
+root@web:~# root@web:~# systemctl restart nginx
+root@web:~# systemctl status nginx
+? nginx.service - A high performance web server and a reverse proxy server
+     Loaded: loaded (/lib/systemd/system/nginx.service; enabled; vendor preset: enabled)
+     Active: active (running) since Mon 2026-12-07 12:41:28 UTC; 10s ago
+       Docs: man:nginx(8)
+    Process: 3375 ExecStartPre=/usr/sbin/nginx -t -q -g daemon on; master_process on; (code=exited, status>
+    Process: 3376 ExecStart=/usr/sbin/nginx -g daemon on; master_process on; (code=exited, status=0/SUCCES>
+   Main PID: 3378 (nginx)
+      Tasks: 3 (limit: 1689)
+     Memory: 3.3M
+        CPU: 23ms
+     CGroup: /system.slice/nginx.service
+             +-3378 "nginx: master process /usr/sbin/nginx -g daemon on; master_process on;"
+             +-3379 "nginx: worker process" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "">
+             L-3380 "nginx: worker process" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "" "">
+
+Dec 07 12:41:28 web systemd[1]: Starting A high performance web server and a reverse proxy server...
+Dec 07 12:41:28 web systemd[1]: Started A high performance web server and a reverse proxy server.
+root@web:~# ls /var/www/html/
+index.nginx-debian.html
+root@web:~# mv /var/www/html/index.nginx-debian.html /var/www/
+root@web:~#
+vagrant@web:~$ sudo -i
+root@web:~# apt install auditd
+Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+The following additional packages will be installed:
+  libaudit-common libaudit1 libauparse0
+Suggested packages:
+  audispd-plugins
+The following NEW packages will be installed:
+  auditd libauparse0
+The following packages will be upgraded:
+  libaudit-common libaudit1
+2 upgraded, 2 newly installed, 0 to remove and 313 not upgraded.
+Need to get 321 kB of archives.
+After this operation, 876 kB of additional disk space will be used.
+Do you want to continue? [Y/n] y
+Get:1 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libaudit-common all 1:3.0.7-1ubuntu0.1 [4720 B]
+Get:2 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libaudit1 amd64 1:3.0.7-1ubuntu0.1 [46.9 kB]
+Get:3 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libauparse0 amd64 1:3.0.7-1ubuntu0.1 [58.0 kB]
+Get:4 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 auditd amd64 1:3.0.7-1ubuntu0.1 [212 kB]
+Fetched 321 kB in 2s (211 kB/s)
+(Reading database ... 64123 files and directories currently installed.)
+Preparing to unpack .../libaudit-common_1%3a3.0.7-1ubuntu0.1_all.deb ...
+Unpacking libaudit-common (1:3.0.7-1ubuntu0.1) over (1:3.0.7-1build1) ...
+Setting up libaudit-common (1:3.0.7-1ubuntu0.1) ...
+(Reading database ... 64123 files and directories currently installed.)
+Preparing to unpack .../libaudit1_1%3a3.0.7-1ubuntu0.1_amd64.deb ...
+Unpacking libaudit1:amd64 (1:3.0.7-1ubuntu0.1) over (1:3.0.7-1build1) ...
+Setting up libaudit1:amd64 (1:3.0.7-1ubuntu0.1) ...
+Selecting previously unselected package libauparse0:amd64.
+(Reading database ... 64123 files and directories currently installed.)
+Preparing to unpack .../libauparse0_1%3a3.0.7-1ubuntu0.1_amd64.deb ...
+Unpacking libauparse0:amd64 (1:3.0.7-1ubuntu0.1) ...
+Selecting previously unselected package auditd.
+Preparing to unpack .../auditd_1%3a3.0.7-1ubuntu0.1_amd64.deb ...
+Unpacking auditd (1:3.0.7-1ubuntu0.1) ...
+Setting up libauparse0:amd64 (1:3.0.7-1ubuntu0.1) ...
+Setting up auditd (1:3.0.7-1ubuntu0.1) ...
+Created symlink /etc/systemd/system/multi-user.target.wants/auditd.service > /lib/systemd/system/auditd.service.
+Processing triggers for man-db (2.10.2-1) ...
+Processing triggers for libc-bin (2.35-0ubuntu3.1) ...
+Scanning processes...
+Scanning candidates...
+Scanning linux images...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+Service restarts being deferred:
+Service restarts being deferred:
+ systemctl restart cron.service
+ /etc/needrestart/restart.d/dbus.service
+ systemctl restart ssh.service
+ systemctl restart systemd-journald.service
+ systemctl restart systemd-logind.service
+ /etc/needrestart/restart.d/systemd-manager
+ systemctl restart systemd-networkd.service
+ systemctl restart systemd-resolved.service
+ systemctl restart systemd-timesyncd.service
+ systemctl restart user@1000.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+root@web:~#
+root@web:~#
+root@web:~# auditctl -w /etc/nginx/nginx.conf -p wa
+root@web:~# auditctl -w /etc/nginx/nginx.conf -p wa -k NGINX_LOG
+root@web:~# auditctl -W /etc/nginx/nginx.conf
+Error sending delete rule data request (No such file or directory)
+root@web:~# auditctl -l
+-w /etc/nginx/nginx.conf -p wa
+-w /etc/nginx/nginx.conf -p wa -k NGINX_LOG
+root@web:~# auditctl -l
+-w /etc/nginx/nginx.conf -p wa -k NGINX_LOG
+root@web:~# ausearch -k NGINX_LOG
+----
+time->Wed Dec  9 20:29:59 2026
+type=PROCTITLE msg=audit(1796848199.220:58): proctitle=617564697463746C002D77002F6574632F6E67696E782F6E67696E782E636F6E66002D70007761002D6B004E47494E585F4C4F47
+type=PATH msg=audit(1796848199.220:58): item=0 name="/etc/nginx/" inode=256306 dev=08:01 mode=040755 ouid=0 ogid=0 rdev=00:00 nametype=PARENT cap_fp=0 cap_fi=0 cap_fe=0 cap_fver=0 cap_frootid=0
+type=CWD msg=audit(1796848199.220:58): cwd="/root"
+type=SOCKADDR msg=audit(1796848199.220:58): saddr=100000000000000000000000
+type=SYSCALL msg=audit(1796848199.220:58): arch=c000003e syscall=44 success=yes exit=1088 a0=4 a1=7ffce8c6d130 a2=440 a3=0 items=1 ppid=1574 pid=2260 auid=1000 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 sgid=0 fsgid=0 tty=pts1 ses=3 comm="auditctl" exe="/usr/sbin/auditctl" subj=unconfined key=(null)
+type=CONFIG_CHANGE msg=audit(1796848199.220:58): auid=1000 ses=3 subj=unconfined op=add_rule key="NGINX_LOG" list=4 res=1
+root@web:~# ausearch -k NGINX_LOG
+----
+time->Wed Dec  9 20:29:59 2026
+type=PROCTITLE msg=audit(1796848199.220:58): proctitle=617564697463746C002D77002F6574632F6E67696E782F6E67696E782E636F6E66002D70007761002D6B004E47494E585F4C4F47
+type=PATH msg=audit(1796848199.220:58): item=0 name="/etc/nginx/" inode=256306 dev=08:01 mode=040755 ouid=0 ogid=0 rdev=00:00 nametype=PARENT cap_fp=0 cap_fi=0 cap_fe=0 cap_fver=0 cap_frootid=0
+type=CWD msg=audit(1796848199.220:58): cwd="/root"
+type=SOCKADDR msg=audit(1796848199.220:58): saddr=100000000000000000000000
+type=SYSCALL msg=audit(1796848199.220:58): arch=c000003e syscall=44 success=yes exit=1088 a0=4 a1=7ffce8c6d130 a2=440 a3=0 items=1 ppid=1574 pid=2260 auid=1000 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 sgid=0 fsgid=0 tty=pts1 ses=3 comm="auditctl" exe="/usr/sbin/auditctl" subj=unconfined key=(null)
+type=CONFIG_CHANGE msg=audit(1796848199.220:58): auid=1000 ses=3 subj=unconfined op=add_rule key="NGINX_LOG" list=4 res=1
+root@web:~# nano /etc/nginx/nginx.conf
+root@web:~# ausearch -k NGINX_LOG
+----
+time->Wed Dec  9 20:29:59 2026
+type=PROCTITLE msg=audit(1796848199.220:58): proctitle=617564697463746C002D77002F6574632F6E67696E782F6E67696E782E636F6E66002D70007761002D6B004E47494E585F4C4F47
+type=PATH msg=audit(1796848199.220:58): item=0 name="/etc/nginx/" inode=256306 dev=08:01 mode=040755 ouid=0 ogid=0 rdev=00:00 nametype=PARENT cap_fp=0 cap_fi=0 cap_fe=0 cap_fver=0 cap_frootid=0
+type=CWD msg=audit(1796848199.220:58): cwd="/root"
+type=SOCKADDR msg=audit(1796848199.220:58): saddr=100000000000000000000000
+type=SYSCALL msg=audit(1796848199.220:58): arch=c000003e syscall=44 success=yes exit=1088 a0=4 a1=7ffce8c6d130 a2=440 a3=0 items=1 ppid=1574 pid=2260 auid=1000 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 sgid=0 fsgid=0 tty=pts1 ses=3 comm="auditctl" exe="/usr/sbin/auditctl" subj=unconfined key=(null)
+type=CONFIG_CHANGE msg=audit(1796848199.220:58): auid=1000 ses=3 subj=unconfined op=add_rule key="NGINX_LOG" list=4 res=1
+----
+time->Wed Dec  9 20:33:51 2026
+type=PROCTITLE msg=audit(1796848431.577:61): proctitle=6E616E6F002F6574632F6E67696E782F6E67696E782E636F6E66
+type=PATH msg=audit(1796848431.577:61): item=1 name="/etc/nginx/nginx.conf" inode=256315 dev=08:01 mode=0100644 ouid=0 ogid=0 rdev=00:00 nametype=NORMAL cap_fp=0 cap_fi=0 cap_fe=0 cap_fver=0 cap_frootid=0
+type=PATH msg=audit(1796848431.577:61): item=0 name="/etc/nginx/" inode=256306 dev=08:01 mode=040755 ouid=0 ogid=0 rdev=00:00 nametype=PARENT cap_fp=0 cap_fi=0 cap_fe=0 cap_fver=0 cap_frootid=0
+type=CWD msg=audit(1796848431.577:61): cwd="/root"
+type=SYSCALL msg=audit(1796848431.577:61): arch=c000003e syscall=257 success=yes exit=3 a0=ffffff9c a1=561769348a20 a2=241 a3=1b6 items=2 ppid=1574 pid=2285 auid=1000 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 sgid=0 fsgid=0 tty=pts1 ses=3 comm="nano" exe="/usr/bin/nano" subj=unconfined key="NGINX_LOG"
+root@web:~#
+
+root@web:/var/log# nano /etc/rsyslog.conf
+root@web:/var/log# root@web:/var/log#
+root@web:/var/log# systemctl restart rsyslog.service
+root@web:/var/log# systemctl status rsyslog.service
+? rsyslog.service - System Logging Service
+     Loaded: loaded (/lib/systemd/system/rsyslog.service; enabled; vendor preset: enabled)
+     Active: active (running) since Sun 2026-12-13 12:06:59 UTC; 12s ago
+TriggeredBy: ? syslog.socket
+       Docs: man:rsyslogd(8)
+             man:rsyslog.conf(5)
+             https://www.rsyslog.com/doc/
+   Main PID: 2377 (rsyslogd)
+      Tasks: 6 (limit: 1673)
+     Memory: 2.5M
+        CPU: 1.023s
+     CGroup: /system.slice/rsyslog.service
+             L-2377 /usr/sbin/rsyslogd -n -iNONE
+
+Dec 13 12:06:59 web systemd[1]: Starting System Logging Service...
+Dec 13 12:06:59 web systemd[1]: Started System Logging Service.
+Dec 13 12:06:59 web rsyslogd[2377]: imuxsock: Acquired UNIX socket '/run/systemd/journal/syslog' (fd 3) from systemd.  >
+Dec 13 12:06:59 web rsyslogd[2377]: rsyslogd's groupid changed to 111
+Dec 13 12:06:59 web rsyslogd[2377]: rsyslogd's userid changed to 104
+Dec 13 12:06:59 web rsyslogd[2377]: [origin software="rsyslogd" swVersion="8.2112.0" x-pid="2377" x-info="https://www.r>
+Dec 13 12:06:59 web rsyslogd[2377]: imjournal: journal files changed, reloading...  [v8.2112.0 try https://www.rsyslog.>
+root@web:/var/log#
+root@web:/var/log# nano /etc/nginx/nginx.conf
+root@web:/var/log# nginx -s reload
+root@web:/var/log#
+root@web:/var/log# mv /var/www/html/index.nginx-debian.html /var/www/
+root@web:/var/log# mv /var/www/index.nginx-debian.html /var/www/html/
+root@web:/var/log# logger -p info -t LOGGER_INFO "Test LOGGER_INFO!!!"
+logger -p info -t LOGGER_INFO "Test LOGGER_INFOmv /var/www/index.nginx-debian.html /var/www/html/!"
+root@web:/var/log#
+root@web:/var/log#
+root@web:/var/log# logger -p info -t LOGGER "Test LOGGER INFO!"
+root@web:/var/log# logger -p crit -t LOGGER "Test LOGGER CRIT!"
+root@web:/var/log# journalctl --flush
+root@web:/var/log#
+root@web:/var/log#
+root@web:/var/log# ls -al
+total 2440
+drwxrwxr-x  11 root      syslog            4096 Dec 13 09:57 .
+drwxr-xr-x  14 root      root              4096 Dec  7 12:06 ..
+-rw-r--r--   1 root      root             10542 Dec 12 20:45 alternatives.log
+drwxr-xr-x   2 root      root              4096 Dec 13 10:20 apt
+drwxr-x---   2 root      adm               4096 Dec  9 20:15 audit
+-rw-r-----   1 syslog    adm                  0 Dec 13 09:56 auth.log
+-rw-r-----   1 syslog    adm              53158 Dec 12 20:00 auth.log.1
+-rw-rw----   1 root      utmp                 0 May 10  2023 btmp
+-rw-r-----   1 root      adm              32233 Dec 13 09:57 cloud-init-output.log
+-rw-r-----   1 syslog    adm             701294 Dec 13 09:57 cloud-init.log
+-rw-r-----   1 syslog    adm               1380 Dec 13 12:18 critical.log
+drwxr-xr-x   2 root      root              4096 Feb 10  2023 dist-upgrade
+-rw-r-----   1 root      adm              44348 Dec 13 09:57 dmesg
+-rw-r-----   1 root      adm              45009 Dec 12 20:24 dmesg.0
+-rw-r-----   1 root      adm              13686 Dec 12 19:32 dmesg.1.gz
+-rw-r-----   1 root      adm              13489 Dec 11 19:53 dmesg.2.gz
+-rw-r-----   1 root      adm              13863 Dec  9 19:57 dmesg.3.gz
+-rw-r-----   1 root      adm              13821 Dec  9 18:43 dmesg.4.gz
+-rw-r--r--   1 root      root            261290 Dec 13 10:20 dpkg.log
+drwxr-sr-x+  3 root      systemd-journal   4096 Dec  6 20:20 journal
+-rw-r-----   1 syslog    adm                  0 Dec 13 09:56 kern.log
+-rw-r-----   1 syslog    adm             363641 Dec 12 19:32 kern.log.1
+drwxr-xr-x   2 landscape landscape         4096 Dec  6 20:21 landscape
+-rw-rw-r--   1 root      utmp            292584 Dec 13 11:39 lastlog
+drwxr-xr-x   2 root      adm               4096 Dec 13 10:12 nginx
+drwx------   2 root      root              4096 Dec  6 20:20 private
+drwxr-xr-x   3 syslog    syslog            4096 Dec  7 12:28 rsyslog
+-rw-r-----   1 syslog    adm                  0 Dec 13 09:56 syslog
+-rw-r-----   1 syslog    adm             782038 Dec 12 20:12 syslog.1
+-rw-r--r--   1 root      root               930 Dec 13 10:08 ubuntu-advantage-timer.log
+-rw-r--r--   1 root      root             18846 Dec 12 20:49 ubuntu-advantage.log
+drwxr-x---   2 root      adm               4096 Dec 11 20:30 unattended-upgrades
+-rw-rw-r--   1 root      utmp             28800 Dec 13 11:39 wtmp
+root@web:/var/log# cat  critical.log
+Dec 12 21:18:46 web LOGGER: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER: Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 13 12:18:01 web LOGGER: Test LOGGER CRIT!
+Dec 13 12:18:01 web LOGGER[2420]: Test LOGGER CRIT!
+root@web:/var/log#
+
+
+```
