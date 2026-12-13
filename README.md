@@ -234,7 +234,8 @@ Try: apt install <deb name>
 
 <img width="876" height="818" alt="image" src="https://github.com/user-attachments/assets/f74a0643-1b15-44eb-9bc5-89ed8e2ab8fd" />
 
-проверил конфигурацию на корректность и перезапустил веб-сервер
+проверил конфигурацию на корректность и перезапустил веб-сервер.
+Делаю несколько обращений к сайту, затем переношу базовую страницу чтобы сгенерить ошибку.
 ```
 root@web:~# nano /etc/nginx/nginx.conf
 root@web:~# root@web:~# nginx -t
@@ -264,6 +265,29 @@ root@web:~# ls /var/www/html/
 index.nginx-debian.html
 root@web:~# mv /var/www/html/index.nginx-debian.html /var/www/
 root@web:~#
+```
+Смотрю на log /var/log/rsyslog/web/nginx_access.log и nginx_error.log - сообщения прилетают
+
+```
+root@log:~# cat /var/log/rsyslog/web/nginx_access.log
+Dec  7 12:42:03 web nginx_access: 192.168.57.1 - - [07/Dec/2026:12:42:03 +0000] "GET / HTTP/1.1" 304 0 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+Dec  7 12:42:06 web nginx_access: 192.168.57.1 - - [07/Dec/2026:12:42:06 +0000] "GET / HTTP/1.1" 304 0 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+Dec  7 12:42:08 web nginx_access: 192.168.57.1 - - [07/Dec/2026:12:42:08 +0000] "GET / HTTP/1.1" 304 0 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+root@log:~#
+root@log:~#
+root@log:~# cat /var/log/rsyslog/web/nginx_error.log
+Dec  7 12:45:13 web nginx_error: 2026/12/07 12:45:13 [error] 3379#3379: *3 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+Dec  7 12:45:14 web nginx_error: 2026/12/07 12:45:14 [error] 3379#3379: *3 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+Dec  7 12:45:14 web nginx_error: 2026/12/07 12:45:14 [error] 3379#3379: *3 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+Dec  7 12:45:14 web nginx_error: 2026/12/07 12:45:14 [error] 3379#3379: *3 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+Dec  7 12:45:16 web nginx_error: 2026/12/07 12:45:16 [error] 3379#3379: *3 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+Dec  7 12:45:17 web nginx_error: 2026/12/07 12:45:17 [error] 3379#3379: *3 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+Dec  7 12:45:17 web nginx_error: 2026/12/07 12:45:17 [error] 3379#3379: *3 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+root@log:~#
+```
+Теперь на web нужно включить аудит изменения конфига nginx и организовать переброс всех логов на сервер log2.
+Устанавливаем службу auditd
+```
 vagrant@web:~$ sudo -i
 root@web:~# apt install auditd
 Reading package lists... Done
@@ -287,30 +311,8 @@ Get:3 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 libauparse0 amd6
 Get:4 http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 auditd amd64 1:3.0.7-1ubuntu0.1 [212 kB]
 Fetched 321 kB in 2s (211 kB/s)
 (Reading database ... 64123 files and directories currently installed.)
-Preparing to unpack .../libaudit-common_1%3a3.0.7-1ubuntu0.1_all.deb ...
-Unpacking libaudit-common (1:3.0.7-1ubuntu0.1) over (1:3.0.7-1build1) ...
-Setting up libaudit-common (1:3.0.7-1ubuntu0.1) ...
-(Reading database ... 64123 files and directories currently installed.)
-Preparing to unpack .../libaudit1_1%3a3.0.7-1ubuntu0.1_amd64.deb ...
-Unpacking libaudit1:amd64 (1:3.0.7-1ubuntu0.1) over (1:3.0.7-1build1) ...
-Setting up libaudit1:amd64 (1:3.0.7-1ubuntu0.1) ...
-Selecting previously unselected package libauparse0:amd64.
-(Reading database ... 64123 files and directories currently installed.)
-Preparing to unpack .../libauparse0_1%3a3.0.7-1ubuntu0.1_amd64.deb ...
-Unpacking libauparse0:amd64 (1:3.0.7-1ubuntu0.1) ...
-Selecting previously unselected package auditd.
-Preparing to unpack .../auditd_1%3a3.0.7-1ubuntu0.1_amd64.deb ...
-Unpacking auditd (1:3.0.7-1ubuntu0.1) ...
-Setting up libauparse0:amd64 (1:3.0.7-1ubuntu0.1) ...
-Setting up auditd (1:3.0.7-1ubuntu0.1) ...
-Created symlink /etc/systemd/system/multi-user.target.wants/auditd.service > /lib/systemd/system/auditd.service.
-Processing triggers for man-db (2.10.2-1) ...
-Processing triggers for libc-bin (2.35-0ubuntu3.1) ...
-Scanning processes...
-Scanning candidates...
-Scanning linux images...
 
-Running kernel seems to be up-to-date.
+***
 
 Restarting services...
 Service restarts being deferred:
@@ -332,6 +334,11 @@ No user sessions are running outdated binaries.
 
 No VM guests are running outdated hypervisor (qemu) binaries on this host.
 root@web:~#
+
+```
+Добавляю правило на просмотр файла /etc/nginx/nginx.conf на доступ - чтение и изменения атрибутов. Меняю конфиг (в начало добавил #123), проверяю что сообщения создаются.
+
+```
 root@web:~#
 root@web:~# auditctl -w /etc/nginx/nginx.conf -p wa
 root@web:~# auditctl -w /etc/nginx/nginx.conf -p wa -k NGINX_LOG
@@ -378,7 +385,78 @@ type=PATH msg=audit(1796848431.577:61): item=0 name="/etc/nginx/" inode=256306 d
 type=CWD msg=audit(1796848431.577:61): cwd="/root"
 type=SYSCALL msg=audit(1796848431.577:61): arch=c000003e syscall=257 success=yes exit=3 a0=ffffff9c a1=561769348a20 a2=241 a3=1b6 items=2 ppid=1574 pid=2285 auid=1000 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 sgid=0 fsgid=0 tty=pts1 ses=3 comm="nano" exe="/usr/bin/nano" subj=unconfined key="NGINX_LOG"
 root@web:~#
+```
+Единственно правило добавленное выше временное, после перезагрузки исчезнет. Добавим на постоянной основе, создав его в файле /etc/audit/rules.d/my.rules
+и импортировав через augenrules --load
+```
+root@web:~#
+root@web:~#cd /etc/audit
+root@web:/etc/audit#auditctl -W /etc/nginx/nginx.conf -p wa -k NGINX_LOG
+root@web:/etc/audit#cd rules.d
+root@web:/etc/audit/rules.d#
+root@web:/etc/audit/rules.d#
+root@web:/etc/audit/rules.d#
+root@web:/etc/audit/rules.d# ls
+audit.rules  my.rules
+root@web:/etc/audit/rules.d# cat my.rules
+-w /etc/nginx/nginx.conf -p wa -k NGINX_LOG
+root@web:/etc/audit/rules.d# augenrules --load
+/usr/sbin/augenrules: No change
+No rules
+enabled 1
+failure 1
+pid 531
+rate_limit 0
+backlog_limit 8192
+lost 0
+backlog 4
+backlog_wait_time 60000
+backlog_wait_time_actual 0
+enabled 1
+failure 1
+pid 531
+rate_limit 0
+backlog_limit 8192
+lost 0
+backlog 4
+backlog_wait_time 60000
+backlog_wait_time_actual 0
+enabled 1
+failure 1
+pid 531
+rate_limit 0
+backlog_limit 8192
+lost 0
+backlog 8
+backlog_wait_time 60000
+backlog_wait_time_actual 0
+root@web:/etc/audit/rules.d# auditctl -l
+-w /etc/nginx/nginx.conf -p wa -k NGINX_LOG
+root@web:/etc/audit/rules.d# cat /etc/audit/audit.rules
+## This file is automatically generated from /etc/audit/rules.d
+-D
+-b 8192
+-f 1
+--backlog_wait_time 60000
+-w /etc/nginx/nginx.conf -p wa -k NGINX_LOG
 
+root@web:/etc/audit/rules.d#cd /var/log
+
+```
+для пересылки всех логов на log2 
+1. - подключим логи journald через модуль imjournal
+2. - перенаправим логи по сети на log2используя модуль omfwd
+локально оставим с приоритетом crit
+
+<img width="979" height="1001" alt="image" src="https://github.com/user-attachments/assets/032e237d-9b0a-44c0-982d-83149e7295ef" />
+
+
+для nginx.conf так же внесу дополнительные записи пересылки на log2
+
+<img width="978" height="1003" alt="image" src="https://github.com/user-attachments/assets/952819cc-4262-4361-a9bb-573f4484166f" />
+
+
+```
 root@web:/var/log# nano /etc/rsyslog.conf
 root@web:/var/log# root@web:/var/log#
 root@web:/var/log# systemctl restart rsyslog.service
