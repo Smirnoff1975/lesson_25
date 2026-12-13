@@ -486,6 +486,15 @@ root@web:/var/log#
 root@web:/var/log# nano /etc/nginx/nginx.conf
 root@web:/var/log# nginx -s reload
 root@web:/var/log#
+```
+
+на log2 подключаю модули imudp, imtcp и прослушку 514 порта. Логи буду попадать сюда /var/log/remote/%HOSTNAME%/%PROGRAMNAME%.log 
+
+<img width="928" height="1001" alt="image" src="https://github.com/user-attachments/assets/53ab162b-bea9-4586-a3a0-ced407a73537" />
+
+далее проверяю результат пересылки сообщений на log2
+```
+
 root@web:/var/log# mv /var/www/html/index.nginx-debian.html /var/www/
 root@web:/var/log# mv /var/www/index.nginx-debian.html /var/www/html/
 root@web:/var/log# logger -p info -t LOGGER_INFO "Test LOGGER_INFO!!!"
@@ -553,5 +562,143 @@ Dec 13 12:18:01 web LOGGER: Test LOGGER CRIT!
 Dec 13 12:18:01 web LOGGER[2420]: Test LOGGER CRIT!
 root@web:/var/log#
 
+
+
+root@log2:/var/log/remote/web# nano /etc/rsyslog.conf
+root@log2:/var/log/remote/web# root@log2:/var/log/remote/web#
+root@log2:/var/log/remote/web#
+root@log2:/var/log/remote/web# systemctl restart rsyslog.service
+root@log2:/var/log/remote/web# systemctl status rsyslog.service
+? rsyslog.service - System Logging Service
+     Loaded: loaded (/lib/systemd/system/rsyslog.service; enabled; vendor preset: enabled)
+     Active: active (running) since Sun 2026-12-13 12:28:55 UTC; 3s ago
+TriggeredBy: ? syslog.socket
+       Docs: man:rsyslogd(8)
+             man:rsyslog.conf(5)
+             https://www.rsyslog.com/doc/
+   Main PID: 2019 (rsyslogd)
+      Tasks: 10 (limit: 1689)
+     Memory: 1.4M
+        CPU: 4ms
+     CGroup: /system.slice/rsyslog.service
+             L-2019 /usr/sbin/rsyslogd -n -iNONE
+
+Dec 13 12:28:55 log2 systemd[1]: Starting System Logging Service...
+Dec 13 12:28:55 log2 rsyslogd[2019]: warning: ~ action is deprecated, consider using the 'stop' statement instead>
+Dec 13 12:28:55 log2 rsyslogd[2019]: imuxsock: Acquired UNIX socket '/run/systemd/journal/syslog' (fd 3) from sys>
+Dec 13 12:28:55 log2 systemd[1]: Started System Logging Service.
+Dec 13 12:28:55 log2 rsyslogd[2019]: rsyslogd's groupid changed to 111
+Dec 13 12:28:55 log2 rsyslogd[2019]: rsyslogd's userid changed to 104
+Dec 13 12:28:55 log2 rsyslogd[2019]: [origin software="rsyslogd" swVersion="8.2112.0" x-pid="2019" x-info="https:>
+root@log2:/var/log/remote/web#
+root@log2:/var/log/remote/web#
+root@log2:/var/log/remote/web# ls /var/log/remote/
+log2  web
+root@log2:/var/log/remote/web# pwd
+/var/log/remote/web
+root@log2:/var/log/remote/web# ls -al
+total 8656
+drwxr-xr-x 2 syslog syslog    4096 Dec 13 12:16 .
+drwxr-xr-x 4 syslog syslog    4096 Dec 12 20:12 ..
+-rw-r----- 1 syslog adm       4165 Dec 13 12:06 50-motd-news.log
+-rw-r----- 1 syslog adm      17977 Dec 13 12:17 CRON.log
+-rw-r----- 1 syslog adm        122 Dec 13 12:16 LOGGER-INFO.log
+-rw-r----- 1 syslog adm       1531 Dec 13 12:18 LOGGER.log
+-rw-r----- 1 syslog adm        430 Dec 13 12:14 LOGGER_INFO.log
+-rw-r----- 1 syslog adm        171 Dec 13 12:06 LOGGER_INFO2.log
+-rw-r----- 1 syslog adm       2041 Dec 13 12:06 PackageKit.log
+-rw-r----- 1 syslog adm      12480 Dec 13 12:06 apparmor.systemd.log
+-rw-r----- 1 syslog adm      14854 Dec 13 12:06 apport.log
+-rw-r----- 1 syslog adm       3251 Dec 13 12:06 apt.systemd.daily.log
+-rw-r----- 1 syslog adm    1875936 Dec 13 12:19 audit.log
+-rw-r----- 1 syslog adm       6847 Dec 13 12:06 auditd.log
+-rw-r----- 1 syslog adm      45428 Dec 13 12:06 augenrules.log
+-rw-r----- 1 syslog adm       3108 Dec 13 12:06 blkdeactivate.log
+-rw-r----- 1 syslog adm     312133 Dec 13 12:06 cloud-init.log
+-rw-r----- 1 syslog adm       6552 Dec 13 12:06 cron.log
+-rw-r----- 1 syslog adm      65853 Dec 13 12:06 dbus-daemon.log
+-rw-r----- 1 syslog adm       1043 Dec 13 12:06 dbus-send.log
+-rw-r----- 1 syslog adm       8781 Dec 13 12:06 finalrd.log
+-rw-r----- 1 syslog adm    2299991 Dec 13 12:06 kernel.log
+-rw-r----- 1 syslog adm      25386 Dec 13 12:06 lxd.activate.log
+-rw-r----- 1 syslog adm      77841 Dec 13 12:06 multipath.log
+-rw-r----- 1 syslog adm     202341 Dec 13 12:06 multipathd.log
+-rw-r----- 1 syslog adm       7904 Dec 13 12:06 networkd-dispatcher.log
+-rw-r----- 1 syslog adm       4286 Dec 13 12:12 nginx_access.log
+-rw-r----- 1 syslog adm       1245 Dec 13 12:12 nginx_error.log
+-rw-r----- 1 syslog adm        511 Dec 13 12:06 passwd.log
+-rw-r----- 1 syslog adm       4760 Dec 13 12:06 polkitd.log
+-rw-r----- 1 syslog adm      61502 Dec 13 12:06 pollinate.log
+-rw-r----- 1 syslog adm      76784 Dec 13 12:06 rsyslogd.log
+-rw-r----- 1 syslog adm      53069 Dec 13 12:06 snapd-apparmor.log
+-rw-r----- 1 syslog adm     120265 Dec 13 12:06 snapd.log
+-rw-r----- 1 syslog adm      90041 Dec 13 12:06 sshd.log
+-rw-r----- 1 syslog adm     237277 Dec 13 12:19 sudo.log
+-rw-r----- 1 syslog adm       5222 Dec 13 12:06 systemd-fsck.log
+-rw-r----- 1 syslog adm        532 Dec 13 12:06 systemd-hostnamed.log
+-rw-r----- 1 syslog adm      30667 Dec 13 12:06 systemd-journald.log
+-rw-r----- 1 syslog adm      64307 Dec 13 12:06 systemd-logind.log
+-rw-r----- 1 syslog adm      13230 Dec 13 12:06 systemd-networkd-wait-online.log
+-rw-r----- 1 syslog adm     107783 Dec 13 12:06 systemd-networkd.log
+-rw-r----- 1 syslog adm      51265 Dec 13 12:06 systemd-resolved.log
+-rw-r----- 1 syslog adm       6173 Dec 13 12:06 systemd-shutdown.log
+-rw-r----- 1 syslog adm      64322 Dec 13 12:06 systemd-timesyncd.log
+-rw-r----- 1 syslog adm       5808 Dec 13 12:06 systemd-tmpfiles.log
+-rw-r----- 1 syslog adm      40329 Dec 13 12:06 systemd-udevd.log
+-rw-r----- 1 syslog adm    2615991 Dec 13 12:06 systemd.log
+-rw-r----- 1 syslog adm      12635 Dec 13 12:06 useradd.log
+root@log2:/var/log/remote/web# cat nginx_access.log
+Dec 13 10:36:43 web nginx_access: 192.168.57.1 - - [13/Dec/2026:10:36:43 +0000] "GET /12345 HTTP/1.1" 404 197 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 10:36:43 web nginx_access: 192.168.57.1 - - [13/Dec/2026:10:36:43 +0000] "GET /12345 HTTP/1.1" 404 197 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 10:37:18 web nginx_access: 192.168.57.1 - - [13/Dec/2026:10:37:18 +0000] "GET / HTTP/1.1" 304 0 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 10:39:40 web nginx_access: 192.168.57.1 - - [13/Dec/2026:10:39:40 +0000] "GET / HTTP/1.1" 403 196 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 10:39:42 web nginx_access: 192.168.57.1 - - [13/Dec/2026:10:39:42 +0000] "GET / HTTP/1.1" 403 196 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 10:39:42 web nginx_access: 192.168.57.1 - - [13/Dec/2026:10:39:42 +0000] "GET / HTTP/1.1" 403 196 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 10:47:30 web nginx_access: 192.168.57.1 - - [13/Dec/2026:10:47:30 +0000] "GET / HTTP/1.1" 200 396 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 12:11:21 web nginx_access: 192.168.57.1 - - [13/Dec/2026:12:11:21 +0000] "GET / HTTP/1.1" 304 0 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 12:11:23 web nginx_access: 192.168.57.1 - - [13/Dec/2026:12:11:23 +0000] "GET / HTTP/1.1" 304 0 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 12:11:23 web nginx_access: 192.168.57.1 - - [13/Dec/2026:12:11:23 +0000] "GET / HTTP/1.1" 304 0 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 12:11:29 web nginx_access: 192.168.57.1 - - [13/Dec/2026:12:11:29 +0000] "GET /123 HTTP/1.1" 404 197 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 12:12:10 web nginx_access: 192.168.57.1 - - [13/Dec/2026:12:12:10 +0000] "GET /123 HTTP/1.1" 404 197 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 12:12:11 web nginx_access: 192.168.57.1 - - [13/Dec/2026:12:12:11 +0000] "GET /123 HTTP/1.1" 404 197 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 12:12:12 web nginx_access: 192.168.57.1 - - [13/Dec/2026:12:12:12 +0000] "GET /123 HTTP/1.1" 404 197 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 12:12:12 web nginx_access: message repeated 2 times: [ 192.168.57.1 - - [13/Dec/2026:12:12:12 +0000] "GET /123 HTTP/1.1" 404 197 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"]
+Dec 13 12:12:15 web nginx_access: 192.168.57.1 - - [13/Dec/2026:12:12:15 +0000] "GET /123 HTTP/1.1" 404 197 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 12:12:22 web nginx_access: 192.168.57.1 - - [13/Dec/2026:12:12:22 +0000] "GET / HTTP/1.1" 403 196 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 12:12:22 web nginx_access: 192.168.57.1 - - [13/Dec/2026:12:12:22 +0000] "GET / HTTP/1.1" 403 196 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+Dec 13 12:12:22 web nginx_access: 192.168.57.1 - - [13/Dec/2026:12:12:22 +0000] "GET / HTTP/1.1" 403 196 "-" "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+root@log2:/var/log/remote/web# cat nginx_error.log
+Dec 13 10:39:40 web nginx_error: 2026/12/13 10:39:40 [error] 1701#1701: *7 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+Dec 13 10:39:42 web nginx_error: 2026/12/13 10:39:42 [error] 1701#1701: *7 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+Dec 13 10:39:42 web nginx_error: 2026/12/13 10:39:42 [error] 1701#1701: *7 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+Dec 13 12:12:22 web nginx_error: 2026/12/13 12:12:22 [error] 2391#2391: *11 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+Dec 13 12:12:22 web nginx_error: 2026/12/13 12:12:22 [error] 2391#2391: *11 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+Dec 13 12:12:22 web nginx_error: 2026/12/13 12:12:22 [error] 2391#2391: *11 directory index of "/var/www/html/" is forbidden, client: 192.168.57.1, server: _, request: "GET / HTTP/1.1", host: "192.168.57.10"
+root@log2:/var/log/remote/web# cat LOGGER
+LOGGER-INFO.log   LOGGER.log        LOGGER_INFO.log   LOGGER_INFO2.log
+root@log2:/var/log/remote/web# cat LOGGER.log
+Dec 12 21:18:46 web LOGGER: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER: Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 12 21:38:59 web LOGGER: Test LOGGERman logger DEBUG!
+Dec 12 21:38:59 web LOGGER[97724]: Test LOGGERman logger DEBUG!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 12 21:38:59 web LOGGER[97724]: Test LOGGERman logger DEBUG!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 12 21:38:59 web LOGGER[97724]: Test LOGGERman logger DEBUG!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 12 21:38:59 web LOGGER[97724]: Test LOGGERman logger DEBUG!
+Dec 12 21:18:46 web LOGGER[97693]: Test LOGGERman loggerlogger -p crit -t LOGGER Test LOGGERman logger!
+Dec 12 21:19:26 web LOGGER[97695]: Test LOGGERman logger!
+Dec 12 21:38:59 web LOGGER[97724]: Test LOGGERman logger DEBUG!
+Dec 13 12:17:39 web LOGGER: Test LOGGER INFO!
+Dec 13 12:17:39 web LOGGER[2419]: Test LOGGER INFO!
+Dec 13 12:18:01 web LOGGER: Test LOGGER CRIT!
+Dec 13 12:18:01 web LOGGER[2420]: Test LOGGER CRIT!
+root@log2:/var/log/remote/web#
 
 ```
